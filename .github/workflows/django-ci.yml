@@ -1,0 +1,23 @@
+name: Django SEFEL CI
+on:
+  push:
+    paths: ['SEFEL_Django_v9/**', '.github/workflows/django-ci.yml']
+  pull_request:
+    paths: ['SEFEL_Django_v9/**', '.github/workflows/django-ci.yml']
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: SEFEL_Django_v9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt
+      - run: python manage.py check
+      - run: python manage.py test
+        env:
+          DJANGO_DEBUG: '1'
+          DJANGO_SECRET_KEY: 'solo-pruebas-github-actions-django-sefel-non-production'

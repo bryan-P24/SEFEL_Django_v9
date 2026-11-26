@@ -1,0 +1,111 @@
+# SEFEL Ingeniería & Construcción — versión 9 (Django + Supabase)
+
+Esta es una **adaptación real de SEFEL v8** a la estructura Django trabajada en los tres proyectos entregados en clases. Conservo la web con su logo, colores corporativos, sección Sobre nosotros, cotizaciones, panel administrativo y carpeta virtual, y agrego un proyecto Django que puede servir la web, validar cotizaciones, administrar contenido informativo y ofrecer una API con Django REST Framework. **No se ha creado una segunda base de clientes/cotizaciones**.
+
+> Al revisar `SEFEL_Conectado_Supabase_v8.zip`, su contenido todavía tenía nombres y comentarios de v7. Esta entrega consolida el contenido recibido y se identifica como **v9**.
+
+## De dónde sale cada parte
+
+| Material de clases | Concepto identificado | Implementación en SEFEL |
+|---|---|---|
+| `GAIA_Evaluacion3` | `manage.py`, paquete de configuración, apps por sección, `urls.py` | `manage.py`, `sefel/`, apps `core`, `nosotros`, `servicios`, `contacto`, `cotizaciones`, `proyectos`, `informacion` y `correo` |
+| `GAIA_Evaluacion3` | Vistas con `render()` y plantillas de Django | `core/views.py`, `core/templates/core/index.html`, `core/base.html` |
+| `GAIA_Evaluacion3` | `forms.Form`, campos, `clean_*`, validaciones y CSRF | `contacto/forms.py`, `contacto/views.py`, `/contacto/` |
+| `GAIA_Evaluacion3` | `models.Model`, relaciones ForeignKey, `admin.py`, `migrations` | `informacion/models.py`, `admin.py`, `0001_initial.py`; modelos espejo Supabase `cotizaciones/models.py` y `proyectos/models.py` (ForeignKey y ManyToMany through) |
+| `GAIA_Evaluacion3` | `context_processors`, `Paginator`, enlaces editables | `informacion/context_processors.py`, `views.py`, `/informacion/` |
+| `OrderService` | DRF: `APIView`, `Response`, `status`, serializers, `IsAuthenticated`, GET/POST | `cotizaciones/views.py`, `serializers.py`, `auth.py`, rutas `/api/cotizaciones/` |
+| `mailtest` | `django.core.mail.send_mail`, `EMAIL_HOST`, `EMAIL_PORT`, backend SMTP | `correo/views.py`, `sefel/settings.py`, `/correo/prueba/` |
+
+Las secciones "plantas", "GAIA" y su base de datos **no** fueron copiadas: se trasladaron los patrones técnicos al dominio de construcción de SEFEL.
+
+## Instalación local con Django
+
+1. Instalar **Python 3.11–3.13**. Abrir una terminal dentro de `SEFEL_Django_v9`.
+2. Crear entorno e instalar:
+
+   ```bash
+   python -m venv .venv
+   # Windows:
+   .venv\Scripts\activate
+   # macOS / Linux:
+   # source .venv/bin/activate
+   python -m pip install -r requirements.txt
+   ```
+
+3. Opcional: crear variables de entorno a partir de `.env.example`. Django **no carga `.env` automáticamente**; utiliza variables del sistema, por ejemplo PowerShell:
+
+   ```powershell
+   $env:DJANGO_DEBUG="1"
+   $env:DJANGO_SECRET_KEY="clave-larga-para-tu-entorno-local"
+   ```
+
+4. Crear tablas **solo de Django** (Auth Django, sesiones, información editable). Esto no modifica las tablas de cotización de Supabase:
+
+   ```bash
+   python manage.py migrate
+   python manage.py check
+   python manage.py test
+   python manage.py runserver 8000
+   ```
+
+5. Abrir **http://127.0.0.1:8000/**. La ruta `/intranet/` abre la intranet Supabase, donde puedes usar **el mismo usuario administrador de Supabase que ya configuraste**; no te pedirá crear otro usuario Django. Rutas de prueba:
+
+   - `/` inicio corporativo.
+   - `/nosotros/`, `/servicios/`, `/portafolio/`, `/carpeta-virtual/`, `/intranet/` se sirven por vistas Django y muestran las secciones originales.
+   - `/contacto/` muestra el formulario **Django Forms** con validación de servidor.
+   - `/informacion/` muestra recursos editables, con paginación.
+   - `/django-admin/` es **el admin nativo Django**, exclusivo de contenido informativo: tiene cuentas Django propias y **no reemplaza la intranet Supabase**.
+
+## Qué se almacena dónde
+
+- **Supabase PostgreSQL** sigue siendo la única fuente de verdad para `solicitud`, `cliente`, `empresa`, `servicio`, `proyecto`, `historial_estado`, etc. Django usa la Data API de Supabase y Auth + RLS para su API. Sus modelos `managed=False` **reflejan** la estructura existente, sin crear ni borrar sus tablas.
+- **Supabase Storage** sigue guardando archivos públicos y privados bajo las reglas establecidas.
+- **Django SQLite** es solo almacenamiento local de las tablas propias de Django (usuarios de `/django-admin/`, sesiones y enlaces `informacion.EnlaceInformativo`). Si configuras `DJANGO_DATABASE_URL`, esas **tablas propias de Django** pueden vivir también en PostgreSQL; no es obligatorio y requiere credenciales del servidor. No se comparten contraseñas de Supabase Auth con Django Admin.
+- **Gmail/SMTP**: la versión JavaScript conserva la cola de Gmail Edge Function original. Django añade una prueba de correo `send_mail()` distinta, opcional y segura, sin sustituir ni duplicar el correo de producción.
+
+## API Django REST Framework — tema OrderService
+
+| Método y ruta | Acción | Seguridad |
+|---|---|---|
+| `GET /api/cotizaciones/` | Listar solicitudes existentes de Supabase (hasta 100) | Requiere `Authorization: Bearer <JWT Supabase>` y perfil interno activo |
+| `POST /api/cotizaciones/` | Crear **solo cotización ficticia marcada PRUEBA SEFEL** | Administrador, token válido, `SUPABASE_SECRET_KEY` únicamente en servidor |
+| `PATCH /api/cotizaciones/<uuid>/` | Actualizar estado y fechas, conservando historial de la base | Administrador validado por Supabase y RLS |
+| `DELETE /api/cotizaciones/<uuid>/` | Eliminar solo las cotizaciones de QA permitidas por RLS | Administrador; no habilita borrar clientes reales |
+| `POST /correo/prueba/` | `send_mail` de mailtest, enviado **al propio administrador** | Admin + SMTP configurado + flag de prueba habilitado |
+
+En las peticiones API, el navegador **no** debe tener la clave secreta. La autenticación del usuario usa el JWT de Supabase; el servidor verifica la sesión y la fila `administrador`. El proyecto incluye serializadores y validaciones de datos con Django REST Framework.
+
+## Formulario de Django /contacto/
+
+El formulario implementa `CotizacionForm` con campos, `clean_telefono`, validación de RUT por dígito, `clean_archivos`, aceptación de datos y `{% csrf_token %}`. En POST, solo si es válido, Django remite la solicitud a la **Edge Function existente** `submit-request`; cuando devuelve un folio, se presenta al cliente. La respuesta de éxito **no se simula**.
+
+Para los envíos públicos reales hay que configurar **Turnstile** y las variables privadas **en las funciones de Supabase** (`ACCESS_HASH_SECRET`, `TURNSTILE_SECRET`, `REQUIRE_TURNSTILE=true`, `ALLOWED_ORIGINS`). Configura en Django **`TURNSTILE_SITE_KEY`** con la clave pública; esa vista renderiza el widget y manda el token. Sin esta configuración es correcto que el servidor rechace cotizaciones con 503/403. No se ha eliminado la protección.
+
+El formulario original del sitio sigue disponible desde la navegación tradicional; usa el mismo Supabase por JavaScript. Para revisar la materia de formularios de clase, abre `/contacto/`.
+
+## Email de Django (mailtest)
+
+El endpoint `/correo/prueba/` **no acepta destinatarios arbitrarios**. Solo un administrador autenticado puede probarlo, y la dirección de destino es el propio correo registrado. Configura las variables `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL`, `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`, `SEFEL_ENABLE_EMAIL_TESTS=1`. Mantén esto apagado hasta terminar pruebas. `mailtest` usa Mailtrap; puedes usar Mailtrap para pruebas sin envíos reales. **No subas secretos ni contraseñas a GitHub**.
+
+## GitHub y publicación
+
+**GitHub Pages no puede ejecutar Python/Django**. La carpeta `frontend_estatico/` contiene la versión que puede seguir publicándose en Pages para mantener la web estática existente. Para ejecutar las vistas Django, DRF y `send_mail`, hay que desplegar **un servidor Python (Render, Railway, VPS, etc.)** con `gunicorn sefel.wsgi` y variables de entorno privadas. `Procfile` y el workflow `.github/workflows/django-ci.yml` son punto de partida para ese despliegue. Para activar CI al subir la carpeta v9 a tu repositorio, copia el workflow al directorio `.github/workflows/` del repositorio raíz.
+
+Las claves de `config.js` son **públicas**; `SUPABASE_SECRET_KEY` y credenciales SMTP son **privadas** y nunca deben introducirse en los ficheros públicos del sitio.
+
+## Pruebas disponibles
+
+- `python manage.py check`
+- `python manage.py test` — Formularios, RUT, consentimiento, serializer, API protegida, páginas, correo protegido.
+- `node --experimental-strip-types --test tests/validaciones.test.mjs` — 6 pruebas originales del core TypeScript.
+- `node --check static/sefel/js/app.js` — Comprobación de sintaxis JavaScript.
+
+**Estado de comprobación en el entorno de entrega**: la sintaxis Python compila y las 6 pruebas JS pasan. No se pudieron ejecutar `python manage.py check/test` aquí porque el entorno carece de Django y no ofrece acceso al índice de paquetes. Ejecuta esos comandos en tu equipo con las dependencias instaladas antes de desplegar.
+
+## Seguridad
+
+No se cambió ninguna tabla de Supabase, usuario, secreto o función desplegada en esta adaptación. No se envían correos por instalar los archivos. Los accesos a datos privados deben pasar por permisos de Supabase Auth/RLS. La interfaz SPA conserva su actual sesión Supabase. El Django Admin nativo tiene gestión de usuarios separada y no es necesario para usar la intranet corporativa.
+
+### Arranque guiado
+
+En Windows puedes abrir `INICIAR_WINDOWS.bat` desde la carpeta extraída: crea el entorno virtual, instala requisitos, ejecuta migraciones de las tablas propias de Django y abre el servidor. En macOS/Linux usa `bash INICIAR_MAC_LINUX.sh`. Solo instala dependencias tras revisar `requirements.txt`; se requiere conexión a Internet para instalarlas la primera vez.

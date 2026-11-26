@@ -1,0 +1,9 @@
+{% load static %}<!doctype html><html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}SEFEL Ingeniería & Construcción{% endblock %}</title>
+<link rel="icon" href="{% static 'sefel/assets/favicon.png' %}">
+<link rel="stylesheet" href="{% static 'sefel/css/styles.css' %}">
+<style>.django-page{max-width:900px;margin:3rem auto;padding:0 1.2rem}.django-card{background:white;border:1px solid #ddd;border-radius:15px;padding:2rem;margin-bottom:1.5rem}.django-field{margin-bottom:1.2rem}.django-field input:not([type=checkbox]),.django-field textarea,.django-field select{display:block;width:100%;padding:.8rem;border:1px solid #999;border-radius:8px}.django-field label{display:block;margin-bottom:.4rem;font-weight:700}.django-error{color:#aa2020}.django-nav{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1rem 2rem;border-bottom:3px solid #c62828}.django-nav img{height:75px;width:auto;object-fit:contain}.django-nav a{margin-right:1rem;color:#161616}.django-success{border-left:4px solid #267a3b;padding:1rem;background:#eaf7ef}</style>
+</head><body><nav class="django-nav" aria-label="SEFEL"><a href="{% url 'inicio' %}"><img src="{% static 'sefel/assets/logo-sefel.png' %}" alt="SEFEL"></a><div><a href="{% url 'inicio' %}">Inicio</a><a href="{% url 'nosotros' %}">Nosotros</a><a href="{% url 'servicios' %}">Servicios</a><a href="{% url 'contacto:cotizar' %}">Cotizar con Django</a><a href="{% url 'intranet' %}">Intranet</a></div></nav>
+<main class="django-page">{% block content %}{% endblock %}</main>
+<footer style="text-align:center;padding:2rem">SEFEL · Ingeniería & Construcción · Ñuble y Biobío</footer></body></html>

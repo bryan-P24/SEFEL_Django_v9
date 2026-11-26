@@ -1,0 +1,20 @@
+{% extends 'core/base.html' %}
+{% block title %}Cotización Django | SEFEL{% endblock %}
+{% block content %}
+<span class="eyebrow">FORMULARIOS DJANGO · GAIA</span>
+<h1>Solicitar cotización</h1><p>Formulario construido con Django Forms, validaciones de servidor y protección CSRF.</p>
+{% if valido %}<div class="django-success" role="status">Recibimos tu solicitud <strong>{{ folio }}</strong> en Supabase.</div>{% endif %}
+{% if aviso %}<p role="alert" class="django-error">{{ aviso }}. Si faltan Turnstile o los secretos de Supabase, el servidor no aceptará solicitudes todavía.</p>{% endif %}
+<div class="django-card"><form method="post" enctype="multipart/form-data" novalidate>
+{% csrf_token %}
+{% if formulario.non_field_errors %}<div class="django-error">{{ formulario.non_field_errors }}</div>{% endif %}
+{% for campo in formulario %}<div class="django-field">{{ campo.label_tag }} {{ campo }}{% if campo.help_text %}<small>{{ campo.help_text }}</small>{% endif %}{% for error in campo.errors %}<p class="django-error" role="alert">{{ error }}</p>{% endfor %}</div>{% endfor %}
+{% if turnstile_site_key %}
+<div class="django-field"><label>Verificación anti-bots</label><div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-callback="onTurnstileOK"></div></div>
+<script>function onTurnstileOK(token){document.getElementById('id_turnstile_token').value=token;}</script>
+<script defer src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>
+{% else %}<p class="django-error">Turnstile aún no está configurado: no se aceptan envíos reales.</p>{% endif %}
+<p class="field-help">El backend usa Supabase y exige CAPTCHA configurado antes de aceptar cotizaciones reales. Este formulario no salta la protección.</p>
+<button class="btn btn-primary" type="submit">Enviar cotización</button>
+</form></div><a href="{% url 'cotizar_spa' %}">Volver al formulario original de SEFEL</a>
+{% endblock %}

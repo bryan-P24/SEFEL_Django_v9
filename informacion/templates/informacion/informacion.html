@@ -1,0 +1,8 @@
+{% extends 'core/base.html' %}{% block title %}Información | SEFEL{% endblock %}
+{% block content %}<span class="eyebrow">INFORMACIÓN</span><h1>Recursos e información técnica</h1><p>Enlaces editables desde Django Admin, utilizando modelo, consulta y paginación como en GAIA.</p>
+{% for item in page_obj %}<article class="django-card"><h2>{{ item.titulo }}</h2><p>{{ item.descripcion }}</p><a href="{{ item.enlace }}" target="_blank" rel="noopener noreferrer">Consultar recurso</a></article>
+{% empty %}<p>Próximamente agregaremos recursos desde Django Admin.</p>{% endfor %}
+<div>{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">Anterior</a>{% endif %}
+<span>Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Siguiente</a>{% endif %}</div>
+{% endblock %}
